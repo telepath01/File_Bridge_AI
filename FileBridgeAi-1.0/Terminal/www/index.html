@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="./xterm.css">
+  <style>
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+    }
+    #terminal {
+      position: absolute;
+      left: 0;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      overflow: hidden;
+    }
+  </style>
+</head>
+<body>
+  <div id="terminal"></div>
+  <script src="./xterm.js"></script>
+  <script src="./addon-fit.js"></script>
+  <script>
+    if (typeof FitAddon !== "function" && FitAddon && typeof FitAddon.FitAddon === "function")
+      window.FitAddon = FitAddon.FitAddon;
+
+    const term = new Terminal();
+    const fitAddon = new FitAddon();
+    term.loadAddon(fitAddon);
+    term.open(document.getElementById("terminal"));
+
+    let line = "";
+
+    function post(message) {
+      if (!window.chrome || !window.chrome.webview)
+        return;
+      window.chrome.webview.postMessage(JSON.stringify(message));
+    }
+
+    function postLine() {
+      post({ t: "line", e: line.length === 0 });
+    }
+
+    function postBytes(bytes) {
+      let binary = "";
+      for (let i = 0; i < bytes.length; i++)
+        binary += String.fromCharCode(bytes[i]);
+      post({ t: "data", b: btoa(binary) });
+    }
+
+    term.onData(function (data) {
+      let submit = false;
+      for (let i = 0; i < data.length; i++) {
+        const code = data.charCodeAt(i);
+        if (code === 13 || code === 10) {
+          if (line.length === 0)
+            submit = true;
+          else
+            line = "";
+        } else if (code === 127 || code === 8) {
+          if (line.length > 0)
+            line = line.slice(0, -1);
+        } else {
+          line += data.charAt(i);
+        }
+      }
+
+      const bytes = new TextEncoder().encode(data);
+      if (submit)
+        post({ t: "submit" });
+      postBytes(bytes);
+      postLine();
+    });
+
+    term.onBinary(function (data) {
+      const bytes = new Uint8Array(data.length);
+      for (let i = 0; i < data.length; i++)
+        bytes[i] = data.charCodeAt(i) & 255;
+      postBytes(bytes);
+    });
+
+    term.onResize(function (size) {
+      post({ t: "resize", c: size.cols, r: size.rows });
+    });
+
+    function fit() {
+      const dims = fitAddon.proposeDimensions();
+      if (!dims || dims.cols < 1 || dims.rows < 1)
+        return;
+      fitAddon.fit();
+    }
+
+    window.addEventListener("resize", fit);
+    fit();
+
+    if (window.chrome && window.chrome.webview) {
+      window.chrome.webview.addEventListener("message", function (event) {
+        let message = event.data;
+        if (typeof message === "string") {
+          try {
+            message = JSON.parse(message);
+          } catch (error) {
+            return;
+          }
+        }
+        if (!message || message.t === "data") {
+          if (!message || typeof message.b !== "string")
+            return;
+          const binary = atob(message.b);
+          const bytes = new Uint8Array(binary.length);
+          for (let i = 0; i < binary.length; i++)
+            bytes[i] = binary.charCodeAt(i);
+          term.write(bytes);
+          return;
+        }
+        if (message.t === "theme" && typeof message.bg === "string" && typeof message.fg === "string") {
+          term.options.theme = { background: message.bg, foreground: message.fg };
+          document.body.style.background = message.bg;
+          return;
+        }
+        if (message.t === "font" && typeof message.s === "number" && message.s >= 1) {
+          term.options.fontSize = message.s;
+          fit();
+        }
+      });
+    }
+
+    postLine();
+  </script>
+</body>
+</html>
