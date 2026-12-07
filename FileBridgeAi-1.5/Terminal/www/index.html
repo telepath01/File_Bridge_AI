@@ -117,6 +117,11 @@
           term.write(bytes);
           return;
         }
+        if (message.t === "empty") {
+          line = "";
+          postLine();
+          return;
+        }
         if (message.t === "theme" && typeof message.bg === "string" && typeof message.fg === "string") {
           term.options.theme = { background: message.bg, foreground: message.fg };
           document.body.style.background = message.bg;

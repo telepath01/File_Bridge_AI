@@ -7,7 +7,7 @@
   "targets": {
     ".NETCoreApp,Version=v10.0": {},
     ".NETCoreApp,Version=v10.0/win-x64": {
-      "FileBridgeAi.App/1.0.0": {
+      "FileBridgeAi.App/1.5.0": {
         "dependencies": {
           "FileBridgeAi.Core": "1.0.0",
           "Microsoft.Web.WebView2": "1.0.4370.26",
@@ -1053,7 +1053,7 @@
     }
   },
   "libraries": {
-    "FileBridgeAi.App/1.0.0": {
+    "FileBridgeAi.App/1.5.0": {
       "type": "project",
       "serviceable": false,
       "sha512": ""
